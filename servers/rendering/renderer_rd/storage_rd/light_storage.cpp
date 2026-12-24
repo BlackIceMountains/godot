@@ -78,6 +78,11 @@ LightStorage::LightStorage() {
 }
 
 LightStorage::~LightStorage() {
+	// < #BIM_StaticDirectionalShadowMap
+	for (const KeyValue<RID, StaticShadow> &entry : static_shadows) {
+		RD::get_singleton()->free_rid(entry.value.depth);
+	}
+	// > #BIM_StaticDirectionalShadowMap
 	free_reflection_data();
 	free_light_data();
 
@@ -327,6 +332,9 @@ void LightStorage::light_set_shadow_caster_mask(RID p_light, uint32_t p_caster_m
 	ERR_FAIL_NULL(light);
 
 	light->shadow_caster_mask = p_caster_mask;
+	// < #BIM_StaticDirectionalShadowMap
+	light->static_shadow_revision++;
+	// > #BIM_StaticDirectionalShadowMap
 
 	light->version++;
 	light->dependency.changed_notify(Dependency::DEPENDENCY_CHANGED_LIGHT);
@@ -390,6 +398,76 @@ void LightStorage::light_directional_set_shadow_mode(RID p_light, RSE::LightDire
 	light->version++;
 	light->dependency.changed_notify(Dependency::DEPENDENCY_CHANGED_LIGHT);
 }
+
+// < #BIM_StaticDirectionalShadowMap
+void LightStorage::light_directional_set_static_shadow(RID p_light, float p_size, int p_resolution, uint32_t p_mask) {
+	Light *light = light_owner.get_or_null(p_light);
+	ERR_FAIL_NULL(light);
+	light->static_shadow_size = p_size;
+	light->static_shadow_resolution = p_resolution;
+	light->static_shadow_mask = p_mask;
+	light->static_shadow_revision++;
+}
+
+void LightStorage::_free_static_shadow(RID p_instance) {
+	StaticShadow *cache = static_shadows.getptr(p_instance);
+	if (cache) {
+		// Freeing the attachment invalidates its dependent framebuffer and uniform sets.
+		RD::get_singleton()->free_rid(cache->depth);
+		static_shadows.erase(p_instance);
+	}
+}
+
+bool LightStorage::light_instance_prepare_static_shadow(RID p_instance, AABB &r_bounds, uint32_t &r_caster_mask) {
+	LightInstance *instance = light_instance_owner.get_or_null(p_instance);
+	ERR_FAIL_NULL_V(instance, false);
+	const Light *light = light_owner.get_or_null(instance->light);
+	ERR_FAIL_NULL_V(light, false);
+	if (light->static_shadow_size <= 0 || OS::get_singleton()->get_current_rendering_method() != "forward_plus") {
+		_free_static_shadow(p_instance);
+		return false;
+	}
+
+	// Anchor the capture to the sun, independently of camera movement and cascade splits.
+	const float size = light->static_shadow_size;
+	const float half_size = size * 0.5f;
+	Transform3D transform = instance->transform.orthonormalized();
+	transform.origin += transform.basis.get_column(2) * half_size;
+	r_caster_mask = light->static_shadow_mask & light->shadow_caster_mask;
+	StaticShadow *cache = static_shadows.getptr(p_instance);
+	if (cache && cache->revision == light->static_shadow_revision && cache->transform.is_equal_approx(transform)) {
+		return false;
+	}
+
+	if (!cache || cache->resolution != light->static_shadow_resolution) {
+		_free_static_shadow(p_instance);
+		RD::TextureFormat tf;
+		tf.format = get_shadow_atlas_depth_format(directional_shadow.use_16_bits);
+		tf.width = tf.height = light->static_shadow_resolution;
+		tf.usage_bits = get_shadow_atlas_depth_usage_bits();
+		RID depth = RD::get_singleton()->texture_create(tf, RD::TextureView());
+		ERR_FAIL_COND_V(depth.is_null(), false);
+		Vector<RID> attachments;
+		attachments.push_back(depth);
+		RID framebuffer = RD::get_singleton()->framebuffer_create(attachments);
+		if (framebuffer.is_null()) {
+			RD::get_singleton()->free_rid(depth);
+			return false;
+		}
+		cache = &static_shadows[p_instance];
+		cache->depth = depth;
+		cache->framebuffer = framebuffer;
+		cache->resolution = light->static_shadow_resolution;
+	}
+
+	cache->transform = transform;
+	cache->size = size;
+	cache->revision = light->static_shadow_revision;
+	cache->projection.set_orthogonal(-half_size, half_size, -half_size, half_size, 0, size);
+	r_bounds = transform.xform(AABB(Vector3(-half_size, -half_size, -size), Vector3(size, size, size)));
+	return true;
+}
+// > #BIM_StaticDirectionalShadowMap
 
 void LightStorage::light_directional_set_blend_splits(RID p_light, bool p_enable) {
 	Light *light = light_owner.get_or_null(p_light);
@@ -566,6 +644,9 @@ RID LightStorage::light_instance_create(RID p_light) {
 }
 
 void LightStorage::light_instance_free(RID p_light) {
+	// < #BIM_StaticDirectionalShadowMap
+	_free_static_shadow(p_light);
+	// > #BIM_StaticDirectionalShadowMap
 	LightInstance *light_instance = light_instance_owner.get_or_null(p_light);
 
 	//remove from shadow atlases..
@@ -860,6 +941,22 @@ void LightStorage::update_light_buffers(RenderDataRD *p_render_data, const Paged
 					float fade_start = light->param[RSE::LIGHT_PARAM_SHADOW_FADE_START];
 					light_data.fade_from = -light_data.shadow_split_offsets[3] * MIN(fade_start, 0.999); //using 1.0 would break smoothstep
 					light_data.fade_to = -light_data.shadow_split_offsets[3];
+
+					// < #BIM_StaticDirectionalShadowMap
+					const StaticShadow *cache = get_static_shadow(p_lights[i]);
+					if (cache && p_render_data->static_shadow_texture.is_null() && p_render_data->reflection_probe.is_null()) {
+						Projection correction;
+						correction.set_depth_correction(false, true, false);
+						Projection bias;
+						bias.set_light_bias();
+						const float texel = cache->size / cache->resolution;
+						p_render_data->static_shadow_texture = cache->depth;
+						p_render_data->static_shadow_index = r_directional_light_count;
+						p_render_data->static_shadow_matrix = bias * correction * cache->projection * (inverse_transform * cache->transform).inverse();
+						p_render_data->static_shadow_bias = light->param[RSE::LIGHT_PARAM_SHADOW_BIAS] * texel;
+						p_render_data->static_shadow_normal_bias = light->param[RSE::LIGHT_PARAM_SHADOW_NORMAL_BIAS] * texel;
+					}
+					// > #BIM_StaticDirectionalShadowMap
 				}
 
 				r_directional_light_count++;

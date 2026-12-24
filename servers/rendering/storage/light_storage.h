@@ -70,6 +70,10 @@ public:
 
 	virtual void light_directional_set_shadow_mode(RID p_light, RSE::LightDirectionalShadowMode p_mode) = 0;
 	virtual void light_directional_set_blend_splits(RID p_light, bool p_enable) = 0;
+	// < #BIM_StaticDirectionalShadowMap
+	virtual void light_directional_set_static_shadow(RID p_light, float p_size, int p_resolution, uint32_t p_mask) {}
+	virtual bool light_instance_prepare_static_shadow(RID p_instance, AABB &r_bounds, uint32_t &r_caster_mask) { return false; }
+	// > #BIM_StaticDirectionalShadowMap
 	virtual bool light_directional_get_blend_splits(RID p_light) const = 0;
 	virtual void light_directional_set_sky_mode(RID p_light, RSE::LightDirectionalSkyMode p_mode) = 0;
 	virtual RSE::LightDirectionalSkyMode light_directional_get_sky_mode(RID p_light) const = 0;

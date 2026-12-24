@@ -547,6 +547,29 @@ bool DirectionalLight3D::is_blend_splits_enabled() const {
 	return blend_splits;
 }
 
+// < #BIM_StaticDirectionalShadowMap
+void DirectionalLight3D::set_static_shadow_size(float p_size) {
+	ERR_FAIL_COND(!Math::is_finite(p_size) || p_size < 0);
+	static_shadow_size = p_size;
+	request_static_shadow_update();
+}
+
+void DirectionalLight3D::set_static_shadow_resolution(int p_resolution) {
+	ERR_FAIL_COND(p_resolution < 128 || p_resolution > 8192);
+	static_shadow_resolution = p_resolution;
+	request_static_shadow_update();
+}
+
+void DirectionalLight3D::set_static_shadow_caster_mask(uint32_t p_mask) {
+	static_shadow_caster_mask = p_mask;
+	request_static_shadow_update();
+}
+
+void DirectionalLight3D::request_static_shadow_update() {
+	RS::get_singleton()->light_directional_set_static_shadow(light, static_shadow_size, static_shadow_resolution, static_shadow_caster_mask);
+}
+// > #BIM_StaticDirectionalShadowMap
+
 void DirectionalLight3D::set_sky_mode(SkyMode p_mode) {
 	sky_mode = p_mode;
 	RS::get_singleton()->light_directional_set_sky_mode(light, RSE::LightDirectionalSkyMode(p_mode));
@@ -579,6 +602,16 @@ void DirectionalLight3D::_validate_property(PropertyInfo &p_property) const {
 }
 
 void DirectionalLight3D::_bind_methods() {
+	// < #BIM_StaticDirectionalShadowMap
+	ClassDB::bind_method(D_METHOD("set_static_shadow_size", "size"), &DirectionalLight3D::set_static_shadow_size);
+	ClassDB::bind_method(D_METHOD("get_static_shadow_size"), &DirectionalLight3D::get_static_shadow_size);
+	ClassDB::bind_method(D_METHOD("set_static_shadow_resolution", "resolution"), &DirectionalLight3D::set_static_shadow_resolution);
+	ClassDB::bind_method(D_METHOD("get_static_shadow_resolution"), &DirectionalLight3D::get_static_shadow_resolution);
+	ClassDB::bind_method(D_METHOD("set_static_shadow_caster_mask", "mask"), &DirectionalLight3D::set_static_shadow_caster_mask);
+	ClassDB::bind_method(D_METHOD("get_static_shadow_caster_mask"), &DirectionalLight3D::get_static_shadow_caster_mask);
+	ClassDB::bind_method(D_METHOD("request_static_shadow_update"), &DirectionalLight3D::request_static_shadow_update);
+	// > #BIM_StaticDirectionalShadowMap
+
 	ClassDB::bind_method(D_METHOD("set_shadow_mode", "mode"), &DirectionalLight3D::set_shadow_mode);
 	ClassDB::bind_method(D_METHOD("get_shadow_mode"), &DirectionalLight3D::get_shadow_mode);
 
@@ -589,6 +622,11 @@ void DirectionalLight3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_sky_mode"), &DirectionalLight3D::get_sky_mode);
 
 	ADD_GROUP("Directional Shadow", "directional_shadow_");
+	// < #BIM_StaticDirectionalShadowMap
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "directional_shadow_static_size", PROPERTY_HINT_RANGE, "0,4096,1,or_greater,suffix:m"), "set_static_shadow_size", "get_static_shadow_size");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "directional_shadow_static_resolution", PROPERTY_HINT_RANGE, "128,8192,128,suffix:px"), "set_static_shadow_resolution", "get_static_shadow_resolution");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "directional_shadow_static_caster_mask", PROPERTY_HINT_LAYERS_3D_RENDER), "set_static_shadow_caster_mask", "get_static_shadow_caster_mask");
+	// > #BIM_StaticDirectionalShadowMap
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "directional_shadow_mode", PROPERTY_HINT_ENUM, "Orthogonal (Fast),PSSM 2 Splits (Average),PSSM 4 Splits (Slow)"), "set_shadow_mode", "get_shadow_mode");
 	ADD_PROPERTYI(PropertyInfo(Variant::FLOAT, "directional_shadow_split_1", PROPERTY_HINT_RANGE, "0,1,0.001"), "set_param", "get_param", PARAM_SHADOW_SPLIT_1_OFFSET);
 	ADD_PROPERTYI(PropertyInfo(Variant::FLOAT, "directional_shadow_split_2", PROPERTY_HINT_RANGE, "0,1,0.001"), "set_param", "get_param", PARAM_SHADOW_SPLIT_2_OFFSET);

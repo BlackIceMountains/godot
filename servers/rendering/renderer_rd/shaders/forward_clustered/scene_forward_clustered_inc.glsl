@@ -340,6 +340,14 @@ struct ImplementationData {
 	float volumetric_fog_inv_length;
 	float volumetric_fog_detail_spread;
 	uint volumetric_fog_pad;
+
+	// < #BIM_StaticDirectionalShadowMap
+	mat4 static_shadow_matrix;
+	float static_shadow_bias;
+	float static_shadow_normal_bias;
+	uint static_shadow_light;
+	uint static_shadow_pad;
+	// > #BIM_StaticDirectionalShadowMap
 };
 
 layout(set = 1, binding = 1, std140) uniform ImplementationDataBlock {
@@ -386,6 +394,11 @@ layout(set = 1, binding = 4) uniform texture2DArray reflection_atlas;
 layout(set = 1, binding = 5) uniform texture2D shadow_atlas;
 
 layout(set = 1, binding = 6) uniform texture2D directional_shadow_atlas;
+// < #BIM_StaticDirectionalShadowMap
+#ifndef MODE_RENDER_SDF
+layout(set = 1, binding = 37) uniform texture2D static_directional_shadow;
+#endif
+// > #BIM_StaticDirectionalShadowMap
 
 layout(set = 1, binding = 7) uniform texture2DArray lightmap_textures[MAX_LIGHTMAP_TEXTURES * 2];
 

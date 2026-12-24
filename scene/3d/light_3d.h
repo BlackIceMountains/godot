@@ -176,6 +176,11 @@ public:
 
 private:
 	bool blend_splits;
+	// < #BIM_StaticDirectionalShadowMap
+	float static_shadow_size = 0.0f;
+	int static_shadow_resolution = 2048;
+	uint32_t static_shadow_caster_mask = 0xFFFFF;
+	// > #BIM_StaticDirectionalShadowMap
 	ShadowMode shadow_mode;
 	SkyMode sky_mode = SKY_MODE_LIGHT_AND_SKY;
 
@@ -189,6 +194,16 @@ public:
 
 	void set_blend_splits(bool p_enable);
 	bool is_blend_splits_enabled() const;
+
+	// < #BIM_StaticDirectionalShadowMap
+	void set_static_shadow_size(float p_size);
+	float get_static_shadow_size() const { return static_shadow_size; }
+	void set_static_shadow_resolution(int p_resolution);
+	int get_static_shadow_resolution() const { return static_shadow_resolution; }
+	void set_static_shadow_caster_mask(uint32_t p_mask);
+	uint32_t get_static_shadow_caster_mask() const { return static_shadow_caster_mask; }
+	void request_static_shadow_update();
+	// > #BIM_StaticDirectionalShadowMap
 
 	void set_sky_mode(SkyMode p_mode);
 	SkyMode get_sky_mode() const;

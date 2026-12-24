@@ -71,6 +71,13 @@ public:
 	uint32_t cluster_max_elements = 0;
 
 	uint32_t directional_light_count = 0;
+	// < #BIM_StaticDirectionalShadowMap
+	RID static_shadow_texture;
+	Projection static_shadow_matrix;
+	uint32_t static_shadow_index = 0;
+	float static_shadow_bias = 0;
+	float static_shadow_normal_bias = 0;
+	// > #BIM_StaticDirectionalShadowMap
 	bool directional_light_soft_shadows = false;
 
 	bool lightmap_bicubic_filter = false;

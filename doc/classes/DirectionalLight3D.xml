@@ -11,6 +11,16 @@
 		<link title="3D lights and shadows">$DOCS_URL/tutorials/3d/lights_and_shadows.html#directional-light</link>
 		<link title="Faking global illumination">$DOCS_URL/tutorials/3d/global_illumination/faking_global_illumination.html</link>
 	</tutorials>
+	<!-- < #BIM_StaticDirectionalShadowMap -->
+	<methods>
+		<method name="request_static_shadow_update">
+			<return type="void" />
+			<description>
+				Requests a new depth capture on the next shadow render. Call after loading the level or changing static casters. Moving the light or editing its static shadow properties requests an update automatically.
+			</description>
+		</method>
+	</methods>
+	<!-- > #BIM_StaticDirectionalShadowMap -->
 	<members>
 		<member name="directional_shadow_blend_splits" type="bool" setter="set_blend_splits" getter="is_blend_splits_enabled" default="false">
 			If [code]true[/code], shadow detail is sacrificed in exchange for smoother transitions between splits. Enabling shadow blend splitting also has a moderate performance cost. This is ignored when [member directional_shadow_mode] is [constant SHADOW_ORTHOGONAL].
@@ -39,6 +49,17 @@
 		<member name="sky_mode" type="int" setter="set_sky_mode" getter="get_sky_mode" enum="DirectionalLight3D.SkyMode" default="0">
 			Whether this [DirectionalLight3D] is visible in the sky, in the scene, or both in the sky and in the scene.
 		</member>
+		<!-- < #BIM_StaticDirectionalShadowMap -->
+		<member name="directional_shadow_static_caster_mask" type="int" setter="set_static_shadow_caster_mask" getter="get_static_shadow_caster_mask" default="1048575">
+			Additional layer filter for the distant shadow capture. Only shadow-casting meshes and multimeshes with static GI are included. Exclude moving objects using their visibility layers or GI mode. Receivers do not need static GI or UV2.
+		</member>
+		<member name="directional_shadow_static_resolution" type="int" setter="set_static_shadow_resolution" getter="get_static_shadow_resolution" default="2048">
+			Width and height of the cached depth texture in pixels.
+		</member>
+		<member name="directional_shadow_static_size" type="float" setter="set_static_shadow_size" getter="get_static_shadow_size" default="0.0">
+			Side length in meters of the capture cube centered on the light and aligned to its local axes. Zero disables the capture. In Forward+, one shadow-enabled directional light can blend from dynamic shadows to this fixed map between [member directional_shadow_fade_start] times [member directional_shadow_max_distance] and the end of the last cascade. The map is kept in memory only. See [method request_static_shadow_update].
+		</member>
+		<!-- > #BIM_StaticDirectionalShadowMap -->
 	</members>
 	<constants>
 		<constant name="SHADOW_ORTHOGONAL" value="0" enum="ShadowMode">

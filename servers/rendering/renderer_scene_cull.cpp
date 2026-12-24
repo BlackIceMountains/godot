@@ -3490,6 +3490,30 @@ void RendererSceneCull::_render_scene(const RendererSceneRender::CameraData *p_c
 				render_shadow_data[max_shadows_used].instances.merge_unordered(scene_cull_result.directional_shadows[i].cascade_geometry_instances[j]);
 				max_shadows_used++;
 			}
+
+			// < #BIM_StaticDirectionalShadowMap
+			// A fixed capture must include off-camera casters outside all PSSM splits.
+			// Only scan the scenario when the light requests a fresh depth map.
+			AABB bounds;
+			uint32_t caster_mask = 0;
+			const RID sun = cull.shadows[i].light_instance;
+			if (max_shadows_used < MAX_UPDATE_SHADOWS && p_reflection_probe.is_null() &&
+					RSG::light_storage->light_instance_prepare_static_shadow(sun, bounds, caster_mask)) {
+				RendererSceneRender::RenderShadowData &capture = render_shadow_data[max_shadows_used++];
+				capture.light = sun;
+				capture.pass = RendererSceneRender::RenderShadowData::STATIC_DIRECTIONAL_PASS;
+				for (uint32_t j = 0; j < scenario->instance_data.size(); j++) {
+					const InstanceData &data = scenario->instance_data[j];
+					const uint32_t type = data.flags & InstanceData::FLAG_BASE_TYPE_MASK;
+					if ((type == RSE::INSTANCE_MESH || type == RSE::INSTANCE_MULTIMESH) &&
+							(data.flags & InstanceData::FLAG_CAST_SHADOWS) && (data.flags & InstanceData::FLAG_USES_BAKED_LIGHT) &&
+							!(data.flags & InstanceData::FLAG_USES_MESH_INSTANCE) && (data.layer_mask & caster_mask) &&
+							scenario->instance_aabbs[j].in_aabb(bounds)) {
+						capture.instances.push_back(data.instance_geometry);
+					}
+				}
+			}
+			// > #BIM_StaticDirectionalShadowMap
 		}
 
 		// Positional Shadows

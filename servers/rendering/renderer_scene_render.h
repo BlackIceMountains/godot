@@ -281,6 +281,9 @@ public:
 	virtual void voxel_gi_set_quality(RSE::VoxelGIQuality) = 0;
 
 	struct RenderShadowData {
+		// < #BIM_StaticDirectionalShadowMap
+		static constexpr int STATIC_DIRECTIONAL_PASS = 4;
+		// > #BIM_StaticDirectionalShadowMap
 		RID light;
 		int pass = 0;
 		PagedArray<RenderGeometryInstance *> instances;

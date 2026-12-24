@@ -316,6 +316,14 @@ private:
 			float volumetric_fog_inv_length;
 			float volumetric_fog_detail_spread;
 			uint32_t volumetric_fog_pad;
+
+			// < #BIM_StaticDirectionalShadowMap
+			float static_shadow_matrix[16];
+			float static_shadow_bias;
+			float static_shadow_normal_bias;
+			uint32_t static_shadow_light;
+			uint32_t static_shadow_pad;
+			// > #BIM_StaticDirectionalShadowMap
 		};
 
 		struct PushConstantUbershader {

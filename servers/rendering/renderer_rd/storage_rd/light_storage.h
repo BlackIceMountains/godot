@@ -77,6 +77,12 @@ private:
 		RSE::LightOmniShadowMode omni_shadow_mode = RSE::LIGHT_OMNI_SHADOW_DUAL_PARABOLOID;
 		RSE::LightDirectionalShadowMode directional_shadow_mode = RSE::LIGHT_DIRECTIONAL_SHADOW_ORTHOGONAL;
 		bool directional_blend_splits = false;
+		// < #BIM_StaticDirectionalShadowMap
+		float static_shadow_size = 0;
+		int static_shadow_resolution = 0;
+		uint32_t static_shadow_mask = 0;
+		uint64_t static_shadow_revision = 0;
+		// > #BIM_StaticDirectionalShadowMap
 		RSE::LightDirectionalSkyMode directional_sky_mode = RSE::LIGHT_DIRECTIONAL_SKY_MODE_LIGHT_AND_SKY;
 		Vector2 area_size = Vector2(1, 1);
 		bool area_normalize_energy = true;
@@ -518,6 +524,27 @@ public:
 
 	virtual void light_directional_set_shadow_mode(RID p_light, RSE::LightDirectionalShadowMode p_mode) override;
 	virtual void light_directional_set_blend_splits(RID p_light, bool p_enable) override;
+
+	// < #BIM_StaticDirectionalShadowMap
+	struct StaticShadow {
+		RID depth;
+		RID framebuffer;
+		Transform3D transform;
+		Projection projection;
+		float size = 0;
+		int resolution = 0;
+		uint64_t revision = 0;
+	};
+private:
+	HashMap<RID, StaticShadow> static_shadows;
+	void _free_static_shadow(RID p_instance);
+
+public:
+	virtual void light_directional_set_static_shadow(RID p_light, float p_size, int p_resolution, uint32_t p_mask) override;
+	virtual bool light_instance_prepare_static_shadow(RID p_instance, AABB &r_bounds, uint32_t &r_caster_mask) override;
+	const StaticShadow *get_static_shadow(RID p_instance) const { return static_shadows.getptr(p_instance); }
+	// > #BIM_StaticDirectionalShadowMap
+
 	virtual bool light_directional_get_blend_splits(RID p_light) const override;
 	virtual void light_directional_set_sky_mode(RID p_light, RSE::LightDirectionalSkyMode p_mode) override;
 	virtual RSE::LightDirectionalSkyMode light_directional_get_sky_mode(RID p_light) const override;

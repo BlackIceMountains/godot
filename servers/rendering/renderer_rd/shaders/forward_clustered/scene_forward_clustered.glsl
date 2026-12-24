@@ -2532,7 +2532,25 @@ void fragment_shader(in SceneData scene_data) {
 						shadow = shadowmask * mix(shadow, 1.0, smoothstep(directional_lights.data[i].fade_from, directional_lights.data[i].fade_to, vertex.z)); //done with negative values for performance
 					} else {
 #endif
-						shadow = mix(shadow, 1.0, smoothstep(directional_lights.data[i].fade_from, directional_lights.data[i].fade_to, vertex.z)); //done with negative values for performance
+						// < #BIM_StaticDirectionalShadowMap
+						float fade = smoothstep(-directional_lights.data[i].fade_from, -directional_lights.data[i].fade_to, depth_z);
+						float distant_shadow = 1.0;
+#ifndef MODE_RENDER_SDF
+						if (implementation_data.static_shadow_light == i + 1u && fade > 0.0) {
+							vec3 offset = base_normal_bias - light_dir * dot(light_dir, base_normal_bias);
+							vec3 biased = vertex + light_dir * implementation_data.static_shadow_bias + offset * implementation_data.static_shadow_normal_bias;
+							vec3 uvz = (implementation_data.static_shadow_matrix * vec4(biased, 1.0)).xyz;
+							// Fade to unshadowed beyond the capture instead of stretching edge texels.
+							vec3 edge = min(uvz, vec3(1.0) - uvz);
+							float border = min(min(edge.x, edge.y), edge.z);
+							if (border > 0.0) {
+								float visibility = textureLod(sampler2DShadow(static_directional_shadow, shadow_sampler), uvz, 0.0);
+								distant_shadow = mix(1.0, visibility, smoothstep(0.0, 0.01, border));
+							}
+						}
+#endif
+						shadow = mix(shadow, distant_shadow, fade);
+						// > #BIM_StaticDirectionalShadowMap
 #ifdef USE_LIGHTMAP
 					}
 #endif

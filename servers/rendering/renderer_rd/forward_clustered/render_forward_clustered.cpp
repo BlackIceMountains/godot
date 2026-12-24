@@ -724,6 +724,15 @@ uint32_t RenderForwardClustered::_setup_environment(const RenderDataRD *p_render
 
 	scene_state.ubo.gi_upscale_for_msaa = false;
 	scene_state.ubo.volumetric_fog_enabled = false;
+	// < #BIM_StaticDirectionalShadowMap
+	scene_state.ubo.static_shadow_light = 0;
+	if (p_render_data->static_shadow_texture.is_valid()) {
+		RendererRD::MaterialStorage::store_camera(p_render_data->static_shadow_matrix, scene_state.ubo.static_shadow_matrix);
+		scene_state.ubo.static_shadow_light = p_render_data->static_shadow_index + 1;
+		scene_state.ubo.static_shadow_bias = p_render_data->static_shadow_bias;
+		scene_state.ubo.static_shadow_normal_bias = p_render_data->static_shadow_normal_bias;
+	}
+	// > #BIM_StaticDirectionalShadowMap
 
 	if (rd.is_valid()) {
 		if (rd->get_msaa_3d() != RSE::VIEWPORT_MSAA_DISABLED) {
@@ -2631,6 +2640,16 @@ void RenderForwardClustered::_render_shadow_pass(RID p_light, RID p_shadow_atlas
 	Transform3D light_transform;
 
 	if (light_storage->light_get_type(base) == RSE::LIGHT_DIRECTIONAL) {
+		// < #BIM_StaticDirectionalShadowMap
+		if (p_pass == RenderShadowData::STATIC_DIRECTIONAL_PASS) {
+			const RendererRD::LightStorage::StaticShadow *cache = light_storage->get_static_shadow(p_light);
+			ERR_FAIL_NULL(cache);
+			RENDER_TIMESTAMP("Capture Static Directional Shadow");
+			_render_shadow_append(cache->framebuffer, p_instances, cache->projection, cache->transform, cache->size, 0, 0, reverse_cull_face, false, false, false, 1.0f, 0.0f, Rect2i(0, 0, cache->resolution, cache->resolution), true, true, true, true, p_render_info, p_viewport_size, p_main_cam_transform);
+			return;
+		}
+		// > #BIM_StaticDirectionalShadowMap
+
 		//set pssm stuff
 		uint64_t last_scene_shadow_pass = light_storage->light_instance_get_shadow_pass(p_light);
 		if (last_scene_shadow_pass != get_scene_pass()) {
@@ -3761,6 +3780,17 @@ RID RenderForwardClustered::_setup_render_pass_uniform_set(RenderListType p_rend
 		u.append_id(texture);
 		uniforms.push_back(u);
 	}
+
+	// < #BIM_StaticDirectionalShadowMap
+	{
+		RD::Uniform u;
+		u.binding = 37;
+		u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
+		const RID depth = p_use_directional_shadow_atlas && p_render_data ? p_render_data->static_shadow_texture : RID();
+		u.append_id(depth.is_valid() ? depth : texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_DEPTH));
+		uniforms.push_back(u);
+	}
+	// > #BIM_StaticDirectionalShadowMap
 
 	return UniformSetCacheRD::get_singleton()->get_cache_vec(scene_shader.default_shader_rd, RENDER_PASS_UNIFORM_SET, uniforms);
 }

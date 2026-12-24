@@ -499,6 +499,9 @@ public:
 
 	FUNC2(light_directional_set_shadow_mode, RID, RSE::LightDirectionalShadowMode)
 	FUNC2(light_directional_set_blend_splits, RID, bool)
+	// < #BIM_StaticDirectionalShadowMap
+	FUNC4(light_directional_set_static_shadow, RID, float, int, uint32_t)
+	// > #BIM_StaticDirectionalShadowMap
 	FUNC2(light_directional_set_sky_mode, RID, RSE::LightDirectionalSkyMode)
 
 	FUNC2(light_area_set_size, RID, const Vector2 &)
